@@ -1,3 +1,4 @@
+import {coverLimit,courseImage,coverRoute,coverExtension} from './course-cover.mjs';
 import {createServer} from 'node:http';
 import {randomBytes,randomUUID,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
@@ -31,7 +32,7 @@ const fail=(status,message)=>Object.assign(new Error(message),{status});
 const idPattern=/^[a-z0-9-]{1,64}$/;
 const bundled={'sample-video':'clase.mp4','sample-pdf':'guia.pdf','sample-xlsx':'bloques.xlsx'};
 const images=['/tajo.webp','/subterranea.webp','/bloques.webp'];
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.mp4':'video/mp4','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.xls':'application/vnd.ms-excel'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.mp4':'video/mp4','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.xls':'application/vnd.ms-excel'};
 
 for(const item of seed){
  const value=JSON.stringify({...item,revision:0});
@@ -162,9 +163,17 @@ async function route(req,res){
   return send(res,admin(url,user));
  }
  if(path==='/api/cursos'){
-  const list=published().map(({id,title,description,materials,image,area,modules})=>({id,title,description,materials,image,area,
-   modules:modules.map(module=>module.title),sample:modules.flatMap(module=>module.lessons).find(lesson=>lesson.sample)?.id}));
+  const list=published().map(course=>({id:course.id,title:course.title,description:course.description,materials:course.materials,image:courseImage(course),area:course.area,
+   modules:course.modules.map(module=>module.title),sample:course.modules.flatMap(module=>module.lessons).find(lesson=>lesson.sample)?.id}));
   return send(res,JSON.stringify(list),200,'application/json; charset=utf-8');
+ }
+ const coverMatch=coverRoute.exec(path);
+ if(coverMatch){
+  const [,id,key]=coverMatch;
+  const live=courseAt(id)?.cover, isPublic=live?.id===key;
+  const cover=isPublic?live:user?.role==='admin'?courseAt(id,true)?.cover:null;
+  if(!cover||cover.id!==key)throw fail(404,'Portada no disponible.');
+  return serve(req,res,join(uploads,cover.id+cover.ext),{isPrivate:!isPublic});
  }
  if(path.startsWith('/archivo/'))return media(req,res,path,user);
  const asset=path==='/'?'index.html':path.slice(1);
@@ -260,12 +269,14 @@ function videoLink(value){
  throw fail(400,'Usa un enlace de YouTube, Vimeo o MP4.');
 }
 async function saveFile(file,kind,created){
- const ext=extname(file.name).toLowerCase();
+ if(kind==='cover'&&file.size>coverLimit)throw fail(413,'La portada admite hasta 5 MB.');
  const bytes=Buffer.from(await file.slice(0,16).arrayBuffer());
+ const ext=kind==='cover'?'.'+coverExtension(bytes):extname(file.name).toLowerCase();
  const signatures={'.mp4':bytes.subarray(4,8).toString()==='ftyp','.pdf':bytes.subarray(0,5).toString()==='%PDF-',
   '.xlsx':bytes.subarray(0,2).toString()==='PK','.xls':bytes.subarray(0,4).toString('hex')==='d0cf11e0'};
  const types=kind==='video'?['.mp4']:['.pdf','.xlsx','.xls'];
- if(!types.includes(ext)||!signatures[ext])throw fail(400,'Formato de archivo inválido.');
+ if(kind==='cover'?ext==='.' : !types.includes(ext)||!signatures[ext])
+  throw fail(400,kind==='cover'?'La portada debe ser JPG, PNG o WebP.':'Formato de archivo inválido.');
  const id=randomUUID(),path=join(uploads,id+ext);
  await writeFile(path,Buffer.from(await file.arrayBuffer()),{flag:'wx',mode:0o600});
  created.push(path);
@@ -289,6 +300,9 @@ async function saveCourse(res,form){
   keys.add(item.id);return {id:item.id,title};
  }
  try{
+  const cover=form.get('portada');
+  if(cover?.size)course.cover=await saveFile(cover,'cover',created);
+  else if(previous?.cover&&field(form,'quitarPortada')!=='1')course.cover=previous.cover;
   for(const raw of structure){
    const module={...record(raw),lessons:[]};
    if(!Array.isArray(raw.lessons)||raw.lessons.length>50)throw fail(400,'Cada módulo admite hasta 50 lecciones.');
@@ -329,7 +343,12 @@ function admin(url,user){
  <input name="curso" type="hidden" value="${esc(draft.id)}"><input name="revision" type="hidden" value="${draft.revision}">
  <input name="estructura" id="structure" type="hidden" value="${esc(JSON.stringify(draft.modules))}">
  <label>Título<input name="titulo" required value="${esc(draft.title)}"></label><label>Área<input name="area" required value="${esc(draft.area)}"></label>
- <label>Portada<select name="imagen">${images.map((image,index)=>`<option value="${image}"${image===draft.image?' selected':''}>${['Tajo abierto','Mina subterránea','Modelo de bloques'][index]}</option>`).join('')}</select></label>
+ <label>Portada predeterminada<select name="imagen">${images.map((image,index)=>`<option value="${image}"${image===draft.image?' selected':''}>${['Tajo abierto','Mina subterránea','Modelo de bloques'][index]}</option>`).join('')}</select></label>
+ ${draft.cover?`<p>Portada actual</p><img class="course-cover-preview" src="${esc(courseImage(draft))}" alt="Portada del curso">
+ <label class="cover-removal"><input type="checkbox" name="quitarPortada" value="1"> Usar la portada predeterminada</label>`:''}
+ <label>Subir imagen de portada<input type="file" name="portada" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-help"></label>
+ <small id="cover-help">JPG, PNG o WebP. Máximo 5 MB.</small>
+ <img class="course-cover-preview" id="new-cover-preview" alt="Vista previa de la imagen seleccionada" hidden>
  <label>Resultados de aprendizaje<textarea name="descripcion">${esc(draft.description)}</textarea></label><label>Materiales<textarea name="materiales">${esc(draft.materials)}</textarea></label>
  <h3>Módulos y lecciones</h3><div id="modules"></div><button class="button line" id="add-module" type="button">Añadir módulo</button>
  <div class="form-row"><button class="button line" name="accion" value="borrador">Guardar borrador</button><button class="button" name="accion" value="publicar">Publicar</button></div></form></section>

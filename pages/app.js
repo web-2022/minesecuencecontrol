@@ -35,7 +35,11 @@ function normalize(container){
   }
  }
  for(const img of container.querySelectorAll('img[src^="/"]')){
-  if(!img.getAttribute('src').startsWith(root))img.setAttribute('src',assetURL(img.getAttribute('src')));
+  const path=img.getAttribute('src');
+  if(path.startsWith('/portada/')){
+   img.dataset.academyCover=path;
+   img.src=assetURL('/tajo.webp');
+  }else if(!path.startsWith(root))img.src=assetURL(path);
  }
 }
 
@@ -61,6 +65,18 @@ async function hydrateVideo(){
  }catch{message('No se pudo cargar el video. Revisa tu sesión y la matrícula.');}
 }
 
+async function hydrateCovers(){
+ const images=document.querySelectorAll('img[data-academy-cover]');
+ await Promise.all([...images].map(async image=>{
+  try{
+   const response=await apiFetch(image.dataset.academyCover);
+   if(!response.ok)return;
+   const url=URL.createObjectURL(await response.blob());
+   image.src=url;
+   addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});
+  }catch{ /* Keep the built-in cover when an upload is unavailable. */ }
+ }));
+}
 function importView(markup){
  const doc=new DOMParser().parseFromString(markup,'text/html');
  const incoming=doc.querySelector('main');
@@ -157,11 +173,14 @@ document.addEventListener('submit',async event=>{
  try{
   const response=await apiFetch(action,{method:'POST',body:action==='/admin/guardar'?fields:new URLSearchParams(fields)});
   if(response.status===401){localLogin();return;}
-  if(!response.ok)throw new Error();
+  if(!response.ok){
+   const html=new DOMParser().parseFromString(await response.text(),'text/html');
+   throw new Error(html.querySelector('p')?.textContent||'No se pudo guardar. Vuelve a intentarlo.');
+  }
   const target=response.headers.get('X-Academy-Location');
   if(target)location.assign(localURL(target));
   else message('Cambios guardados.');
- }catch{message('No se pudo guardar. Revisa tu sesión o vuelve a intentarlo.');}
+ }catch(error){message(error.message||'No se pudo guardar. Revisa tu sesión o vuelve a intentarlo.');}
  finally{if(button)button.disabled=false;}
 });
 
@@ -180,12 +199,13 @@ try{
   if(page==='admin'&&!sessionStorage.getItem(sessionKey)){loginView(path);}
   else if(await loadView(path)){
    await import('./academy.js');
-   await hydrateVideo();
+   await Promise.all([hydrateCovers(),hydrateVideo()]);
   }
  }else{
   normalize(document);
   await import('./academy.js');
   normalize(document);
+  await hydrateCovers();
  }
 }catch(error){
  if(parameters.has('code')||parameters.has('error'))message('No se pudo completar el acceso con Google. Vuelve a intentarlo.');

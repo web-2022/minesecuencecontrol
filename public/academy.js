@@ -34,6 +34,18 @@ if(video){
 }
 const form=document.querySelector('#editor');
 if(form){
+ const coverInput=form.querySelector('[name="portada"]'),coverPreview=document.querySelector('#new-cover-preview');
+ let coverObjectURL;
+ coverInput?.addEventListener('change',()=>{
+  if(coverObjectURL)URL.revokeObjectURL(coverObjectURL);
+  const image=coverInput.files[0];
+  coverInput.setCustomValidity(image?.size>5*1024*1024?'La portada admite hasta 5 MB.':'');
+  coverPreview.hidden=!image||!coverInput.validity.valid;
+  if(coverPreview.hidden){coverPreview.removeAttribute('src');return;}
+  coverObjectURL=URL.createObjectURL(image);
+  coverPreview.src=coverObjectURL;
+ });
+
  const structure=document.querySelector('#structure'), modules=document.querySelector('#modules');
  const create=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
  function button(text,callback){
