@@ -75,30 +75,36 @@ function importView(markup){
  existing.replaceWith(incoming);
  if(doc.title)document.title=doc.title;
 }
-function loginView(){
+function loginView(next=safeRoute(parameters.get('next'))){
  const main=document.querySelector('main');
+ const administrator=next.startsWith('/admin');
  main.className='wrap workspace';
- main.innerHTML='<h1>Ingresar al aula</h1><section class="paper"><p>Usa la cuenta de Google asociada a tu matrícula.</p><button class="button" id="google-login" type="button">Continuar con Google</button></section>';
+ main.innerHTML='<h1></h1><section class="paper"><p></p><button class="button" id="google-login" type="button">Continuar con Google</button></section>';
+ main.querySelector('h1').textContent=administrator?'Panel de administración':'Ingresar al aula';
+ main.querySelector('p').textContent=administrator?'Ingresa con el correo de Google de la cuenta propietaria de la academia.':'Usa la cuenta de Google asociada a tu matrícula.';
  document.querySelector('#google-login').addEventListener('click',event=>{
   const button=event.currentTarget;
   button.disabled=true;
-  startGoogle().catch(()=>{button.disabled=false;message('No se pudo iniciar el acceso con Google. Inténtalo de nuevo.');});
+  startGoogle(next).catch(()=>{button.disabled=false;message('No se pudo iniciar el acceso con Google. Inténtalo de nuevo.');});
  });
 }
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-async function startGoogle(){
+async function startGoogle(next){
  const verifier=encode(crypto.getRandomValues(new Uint8Array(32)));
  const challenge=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
  const redirectTo=new URL(root,location.origin).href;
- sessionStorage.setItem(pendingKey,JSON.stringify({verifier,next:safeRoute(parameters.get('next')),time:Date.now()}));
+ sessionStorage.setItem(pendingKey,JSON.stringify({verifier,next,time:Date.now()}));
  const authorize=new URL(supabase+'/authorize');
  authorize.search=new URLSearchParams({provider:'google',redirect_to:redirectTo,code_challenge:challenge,code_challenge_method:'s256'});
+ if(next.startsWith('/admin'))authorize.searchParams.set('prompt','select_account');
  location.assign(authorize.href);
 }
 async function finishGoogle(){
  const pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');
  sessionStorage.removeItem(pendingKey);
- history.replaceState(null,'',localURL(entrance));
+ const next=safeRoute(pending?.next);
+ history.replaceState(null,'',localURL(entrance+'?next='+encodeURIComponent(next)));
+ loginView(next);
  const code=parameters.get('code');
  if(!pending||Date.now()-pending.time>600000||!code||code.length>512)throw new Error();
  const response=await fetch(supabase+'/token?grant_type=pkce',{
@@ -112,6 +118,11 @@ async function finishGoogle(){
 }
 async function loadView(path){
  const response=await apiFetch(path);
+ if(response.status===403&&path.startsWith('/admin')){
+  loginView(path);
+  message('Esta cuenta no tiene acceso de administrador. Elige la cuenta propietaria.');
+  return false;
+ }
  if(response.headers.get('X-Academy-Location')||response.status===401){localLogin(path);return false;}
  if(!response.ok)throw new Error(response.status===403?'Esta cuenta no tiene permiso para acceder a esa página.':'No se pudo cargar la página.');
  importView(await response.text());
@@ -155,6 +166,7 @@ document.addEventListener('submit',async event=>{
 });
 
 try{
+ normalize(document);
  if(parameters.has('code')||parameters.has('error')){
   loginView();
   await finishGoogle();
@@ -162,8 +174,11 @@ try{
  else if(page==='aula'||page==='admin'){
   const query=new URLSearchParams(parameters);query.delete('pagina');
   const path='/'+page+(query.size?'?'+query:'');
-  document.querySelector('main').replaceChildren();
-  if(await loadView(path)){
+  const main=document.querySelector('main');
+  main.className='wrap workspace';
+  main.replaceChildren();
+  if(page==='admin'&&!sessionStorage.getItem(sessionKey)){loginView(path);}
+  else if(await loadView(path)){
    await import('./academy.js');
    await hydrateVideo();
   }
