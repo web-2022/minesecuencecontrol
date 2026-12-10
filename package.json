@@ -1,0 +1,1 @@
+{"name":"minesequence-control-academy","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.mjs","check":"node --check server.mjs && node --check public/academy.js && node --check public/model.js"}}

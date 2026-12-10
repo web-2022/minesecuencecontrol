@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102A36"><meta name="description" content="Cursos de planificación minera, gemelos digitales y tecnología aplicada a la operación.">
+<title>MineSequence Control Academy · Formación minera aplicada</title>
+<link rel="stylesheet" href="/academy.css">
+<script type="module" src="/academy.js"></script>
+</head>
+<body>
+<header><div class="wrap nav"><a class="brand" href="/"><img src="/logo.png" alt=""><span>MineSequence Control<small>ACADEMY</small></span></a><nav><a href="/#cursos">Cursos</a><a href="/#visor">Visor minero</a><a href="/#reporte">MineControl AI</a></nav><a class="button line" href="/aula">Ingresar al aula</a></div></header>
+<main id="main">
+<section class="hero"><div class="wrap split">
+<div><p class="kicker">Formación minera aplicada</p><h1>Del modelo de bloques a la <em>decisión minera.</em></h1><p class="lede">Aprende a planificar, simular escenarios y controlar la operación con cursos a tu ritmo y casos aplicados.</p><div class="actions"><a class="button" href="#cursos">Explorar cursos</a><a class="button line" href="#reporte">Ver reporte MineControl AI</a></div></div>
+<div class="viewer" id="visor"><div class="panel-head"><strong>Visor minero</strong><span>Datos simulados</span></div>
+<div class="tabs" aria-label="Vista minera"><button data-view="pit" aria-pressed="true">Tajo abierto</button><button data-view="model" aria-pressed="false">Modelo de bloques</button><button data-view="mine" aria-pressed="false">Mina subterránea</button></div>
+<figure><img id="scene" src="/tajo.webp" alt="Tajo abierto con bancos, rampa y corte del yacimiento"><canvas id="blocks" width="800" height="480" aria-label="Modelo de bloques interactivo de un yacimiento de cobre" hidden></canvas><figcaption id="caption">Bancos, rampa y corte del yacimiento</figcaption></figure>
+<div class="model-info" hidden><div class="tabs"><button id="rotate">Pausar giro</button><label for="face">Cara</label><select id="face"><option>Frontal</option><option>Derecha</option><option>Izquierda</option><option>Posterior</option><option>Superior</option><option>Inferior</option></select></div>
+<p aria-live="polite" id="face-data"></p><p aria-live="polite" id="block-data"></p>
+<div class="legend"><span style="--key:#537985">&lt; 0,25 % Cu</span><span style="--key:#2f9d93">0,25–0,49 %</span><span style="--key:#a9825e">0,50–0,79 %</span><span style="--key:#e69861">≥ 0,80 %</span></div>
+<a href="/aula?curso=planificacion&leccion=modelo">Aprende a interpretar un modelo de bloques</a></div></div></div></section>
+<section class="wrap section" id="cursos"><p class="kicker">Cursos asincrónicos</p><h2>Formación minera a tu ritmo</h2><div class="cards" id="catalog"></div></section>
+<section class="report section" id="reporte"><div class="wrap split"><div><p class="kicker">MineControl AI</p><h2>El tonelaje se cumplió. ¿Y la ley?</h2><p class="lede">Revisa el aporte de cada frente y compara dos ajustes al programa semanal.</p><p>Datos simulados</p></div><div class="viewer"><div class="panel-head"><strong>Control semanal de alimentación</strong></div>
+<div class="metrics"><div>Tonelaje a planta<strong>100.000 t</strong><small>Plan 100.000 t</small></div><div>Ley de alimentación<strong>0,55 % Cu</strong><small>Plan 0,64 % Cu</small></div></div>
+<table><thead><tr><th>Frente</th><th>Toneladas</th><th>Ley Cu</th></tr></thead><tbody><tr><th>Norte</th><td>40.000</td><td>0,70 %</td></tr><tr><th>Central</th><td>35.000</td><td>0,50 %</td></tr><tr><th>Sur</th><td>25.000</td><td>0,38 %</td></tr></tbody></table>
+<div class="model-info"><label for="scenario">Comparar un ajuste</label><select id="scenario"><option value="north">Reasignar 10.000 t del Sur al Norte</option><option value="stock">Sustituir 15.000 t del Sur con acopio</option></select><p id="estimate" aria-live="polite"></p></div></div></div></section>
+</main>
+<footer><div class="wrap nav"><span>MineSequence Control Academy</span><a href="/admin">Administración</a></div></footer>
+</body>
+</html>
