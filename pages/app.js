@@ -15,7 +15,7 @@ function localURL(path){
  url.searchParams.set('pagina',url.pathname.slice(1));
  return root+'?'+url.searchParams.toString();
 }
-function assetURL(path){return root+path.replace(/^\//,'');}
+function assetURL(path){return root+'pages/'+path.replace(/^\//,'');}
 function safeRoute(path){
  if(typeof path!=='string'||!/^\/(aula|admin)(?:\?[^\r\n]*)?$/.test(path))return '/aula';
  return path;
